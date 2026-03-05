@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Document Intelligence - Multi-Language PDF & Web Q&A</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Cormorant+Garamond:wght@300;400;600&family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0e27;
+            --bg-secondary: #141b3d;
+            --bg-tertiary: #1e2749;
+            --accent-primary: #00d9ff;
+            --accent-secondary: #7c3aed;
+            --accent-tertiary: #f59e0b;
+            --text-primary: #e2e8f0;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --gradient-1: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --gradient-2: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            --gradient-3: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            --gradient-accent: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Cormorant Garamond', serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        body.rtl {
+            direction: rtl;
+            font-family: 'Cairo', sans-serif;
+        }
+
+        /* Animated Background */
+        .animated-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            opacity: 0.4;
+            overflow: hidden;
+        }
+
+        .animated-bg::before {
+            content: '';
+            position: absolute;
+            width: 200%;
+            height: 200%;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(102, 126, 234, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(124, 58, 237, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 40% 20%, rgba(0, 217, 255, 0.1) 0%, transparent 50%);
+            animation: float 20s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            33% { transform: translate(30px, -30px) rotate(120deg); }
+            66% { transform: translate(-20px, 20px) rotate(240deg); }
+        }
+
+        /* Grid Pattern Overlay */
+        .grid-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(0, 217, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 217, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .app-container {
+            position: relative;
+            z-index: 1;
+            min-height: 100vh;
+            padding: 2rem 1rem;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 4rem;
+            padding: 2rem 0;
+        }
+
+        .logo {
+            display: inline-block;
+            font-family: 'Space Mono', monospace;
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: var(--gradient-accent);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 1rem;
+            letter-spacing: -1px;
+        }
+
+        .tagline {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            font-weight: 300;
+            letter-spacing: 0.5px;
+        }
+
+        .server-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: rgba(20, 27, 61, 0.6);
+            border-radius: 20px;
+            font-size: 0.9rem;
+            margin-top: 1rem;
+            border: 1px solid rgba(0, 217, 255, 0.2);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--success);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .status-dot.offline {
+            background: var(--error);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .main-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        @media (max-width: 968px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: rgba(20, 27, 61, 0.6);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 2rem;
+            border: 1px solid rgba(0, 217, 255, 0.1);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--gradient-accent);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .card:hover::before {
+            opacity: 1;
+        }
+
+        .card:hover {
+            border-color: rgba(0, 217, 255, 0.3);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 40px rgba(0, 217, 255, 0.1);
+        }
+
+        .card-title {
+            font-size: 1.8rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .icon {
+            font-size: 1.5rem;
+        }
+
+        .language-toggle {
+            position: fixed;
+            top: 2rem;
+            right: 2rem;
+            z-index: 100;
+            display: flex;
+            gap: 0.5rem;
+            background: rgba(20, 27, 61, 0.8);
+            padding: 0.25rem;
+            border-radius: 12px;
+            border: 1px solid rgba(0, 217, 255, 0.2);
+        }
+
+        .lang-btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-family: 'Space Mono', monospace;
+            font-size: 0.85rem;
+            font-weight: 700;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .lang-btn:hover {
+            color: var(--text-primary);
+            background: rgba(0, 217, 255, 0.1);
+        }
+
+        .lang-btn.active {
+            background: var(--gradient-accent);
+            color: white;
+        }
+
+        .upload-zone {
+            border: 2px dashed rgba(0, 217, 255, 0.3);
+            border-radius: 12px;
+            padding: 3rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 1.5rem;
+        }
+
+        .upload-zone:hover,
+        .upload-zone.active {
+            border-color: var(--accent-primary);
+            background: rgba(0, 217, 255, 0.05);
+            transform: scale(1.02);
+        }
+
+        .upload-text {
+            font-size: 1.2rem;
+            margin-bottom: 0.75rem;
+            color: var(--text-primary);
+        }
+
+        .upload-hint {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            font-family: 'Space Mono', monospace;
+        }
+
+        .url-input-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .url-input-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .input-wrapper input {
+            flex: 1;
+            background: rgba(30, 39, 73, 0.5);
+            border: 1px solid rgba(0, 217, 255, 0.2);
+            color: var(--text-primary);
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-family: 'Space Mono', monospace;
+            transition: all 0.3s ease;
+        }
+
+        .input-wrapper input:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+            background: rgba(30, 39, 73, 0.8);
+        }
+
+        .button {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            font-family: 'Space Mono', monospace;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .button-primary {
+            background: var(--gradient-accent);
+            color: white;
+        }
+
+        .button-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 217, 255, 0.4);
+        }
+
+        .button-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .button-secondary {
+            background: rgba(124, 58, 237, 0.2);
+            color: var(--accent-secondary);
+            border: 1px solid rgba(124, 58, 237, 0.4);
+        }
+
+        .button-secondary:hover {
+            background: rgba(124, 58, 237, 0.3);
+        }
+
+        .file-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .file-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem;
+            background: rgba(30, 39, 73, 0.5);
+            border-radius: 8px;
+            border: 1px solid rgba(0, 217, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .file-item:hover {
+            background: rgba(30, 39, 73, 0.7);
+            border-color: rgba(0, 217, 255, 0.3);
+        }
+
+        .file-info {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex: 1;
+        }
+
+        .file-name {
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .file-size {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-family: 'Space Mono', monospace;
+        }
+
+        .file-status {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            font-family: 'Space Mono', monospace;
+        }
+
+        .file-status.uploaded {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--success);
+        }
+
+        .file-status.uploading {
+            background: rgba(245, 158, 11, 0.2);
+            color: var(--warning);
+        }
+
+        .file-status.error {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--error);
+        }
+
+        .file-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .icon-button {
+            background: rgba(239, 68, 68, 0.2);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: var(--error);
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .icon-button:hover {
+            background: rgba(239, 68, 68, 0.4);
+            transform: scale(1.1);
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1rem;
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            border-radius: 8px;
+            color: var(--success);
+            font-family: 'Space Mono', monospace;
+            font-size: 0.9rem;
+        }
+
+        .chat-container {
+            display: flex;
+            flex-direction: column;
+            height: 600px;
+        }
+
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .messages::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .messages::-webkit-scrollbar-track {
+            background: rgba(30, 39, 73, 0.3);
+            border-radius: 4px;
+        }
+
+        .messages::-webkit-scrollbar-thumb {
+            background: rgba(0, 217, 255, 0.3);
+            border-radius: 4px;
+        }
+
+        .messages::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 217, 255, 0.5);
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        .empty-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+
+        .message {
+            animation: slideIn 0.3s ease-out;
+            padding: 1rem;
+            border-radius: 12px;
+            max-width: 90%;
+        }
+
+        .message.user {
+            background: rgba(0, 217, 255, 0.1);
+            border: 1px solid rgba(0, 217, 255, 0.3);
+            margin-left: auto;
+        }
+
+        .message.assistant {
+            background: rgba(124, 58, 237, 0.1);
+            border: 1px solid rgba(124, 58, 237, 0.3);
+            margin-right: auto;
+        }
+
+        .message-label {
+            font-size: 0.75rem;
+            font-family: 'Space Mono', monospace;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }
+
+        .message-content {
+            color: var(--text-primary);
+            line-height: 1.6;
+            white-space: pre-wrap;
+        }
+
+        .input-area {
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        .input-area input {
+            flex: 1;
+            background: rgba(30, 39, 73, 0.5);
+            border: 1px solid rgba(0, 217, 255, 0.2);
+            color: var(--text-primary);
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .input-area input:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+            background: rgba(30, 39, 73, 0.8);
+        }
+
+        .input-area input:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid rgba(124, 58, 237, 0.3);
+            border-top-color: var(--accent-secondary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .source-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            background: rgba(124, 58, 237, 0.2);
+            border: 1px solid rgba(124, 58, 237, 0.4);
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-family: 'Space Mono', monospace;
+            color: var(--accent-secondary);
+            margin-right: 0.5rem;
+            margin-top: 0.5rem;
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-top: 3rem;
+        }
+
+        .feature-card {
+            background: rgba(20, 27, 61, 0.4);
+            border: 1px solid rgba(0, 217, 255, 0.1);
+            border-radius: 12px;
+            padding: 1.5rem;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .feature-card:hover {
+            border-color: rgba(0, 217, 255, 0.3);
+            transform: translateY(-5px);
+        }
+
+        .feature-icon {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .feature-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .feature-desc {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: rgba(20, 27, 61, 0.95);
+            border: 1px solid rgba(0, 217, 255, 0.3);
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            z-index: 1000;
+            animation: slideInUp 0.3s ease-out;
+            max-width: 400px;
+        }
+
+        .toast.error {
+            border-color: rgba(239, 68, 68, 0.5);
+        }
+
+        .toast.success {
+            border-color: rgba(16, 185, 129, 0.5);
+        }
+
+        @keyframes slideInUp {
+            from {
+                transform: translateY(100px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        const API_BASE_URL = 'http://localhost:5000';
+
+        const translations = {
+            en: {
+                title: "AI DOCUBOT",
+                tagline: "Intelligent Multi-Document Analysis • Arabic & English Support",
+                uploadTitle: "📁 Document Sources",
+                uploadText: "Drop PDF files here or click to browse",
+                uploadHint: "Support for multiple PDFs • Arabic & English • Max 10MB per file",
+                urlLabel: "Or paste a URL (Google Drive, web article, direct PDF)",
+                urlPlaceholder: "https://drive.google.com/... or https://example.com/article",
+                addUrl: "Add URL",
+                chatTitle: "💬 Ask Questions",
+                askPlaceholder: "Ask anything about your documents...",
+                send: "Send",
+                processing: "Processing...",
+                ready: "Ready to answer questions",
+                noDocuments: "No documents uploaded yet",
+                uploadFirst: "Upload documents or add URLs to start asking questions",
+                you: "You",
+                assistant: "AI Assistant",
+                serverOnline: "Backend Connected",
+                serverOffline: "Backend Offline - Start backend.py",
+                uploading: "Uploading...",
+                uploaded: "✓ Uploaded",
+                error: "Error",
+                features: {
+                    multi: {
+                        title: "Multi-Document",
+                        desc: "Query across all uploaded PDFs simultaneously"
+                    },
+                    bilingual: {
+                        title: "Bilingual",
+                        desc: "Full support for Arabic and English documents"
+                    },
+                    web: {
+                        title: "Web Access",
+                        desc: "Extract content from URLs and Google Drive"
+                    },
+                    smart: {
+                        title: "Smart Search",
+                        desc: "Advanced semantic search powered by AI"
+                    }
+                }
+            },
+            ar: {
+                title: "مساعد الوثائق الذكي",
+                tagline: "تحليل متقدم للوثائق • دعم كامل للعربية والإنجليزية",
+                uploadTitle: "📁 مصادر الوثائق",
+                uploadText: "اسحب الملفات هنا أو انقر للتصفح",
+                uploadHint: "دعم ملفات PDF متعددة • عربي وإنجليزي • حد أقصى 10 ميجا لكل ملف",
+                urlLabel: "أو الصق رابط (Google Drive، مقالة ويب، PDF مباشر)",
+                urlPlaceholder: "https://drive.google.com/... أو https://example.com/article",
+                addUrl: "إضافة رابط",
+                chatTitle: "💬 اطرح أسئلتك",
+                askPlaceholder: "اسأل أي شيء عن وثائقك...",
+                send: "إرسال",
+                processing: "جاري المعالجة...",
+                ready: "جاهز للإجابة على الأسئلة",
+                noDocuments: "لم يتم رفع أي وثائق بعد",
+                uploadFirst: "قم برفع الوثائق أو إضافة روابط للبدء",
+                you: "أنت",
+                assistant: "المساعد الذكي",
+                serverOnline: "متصل بالخادم",
+                serverOffline: "الخادم غير متصل - شغل backend.py",
+                uploading: "جاري الرفع...",
+                uploaded: "✓ تم الرفع",
+                error: "خطأ",
+                features: {
+                    multi: {
+                        title: "متعدد الوثائق",
+                        desc: "البحث في جميع ملفات PDF المرفوعة في وقت واحد"
+                    },
+                    bilingual: {
+                        title: "ثنائي اللغة",
+                        desc: "دعم كامل للوثائق العربية والإنجليزية"
+                    },
+                    web: {
+                        title: "الوصول للويب",
+                        desc: "استخراج المحتوى من الروابط و Google Drive"
+                    },
+                    smart: {
+                        title: "بحث ذكي",
+                        desc: "بحث دلالي متقدم مدعوم بالذكاء الاصطناعي"
+                    }
+                }
+            }
+        };
+
+        function App() {
+            const [language, setLanguage] = useState('en');
+            const [files, setFiles] = useState([]);
+            const [urls, setUrls] = useState([]);
+            const [urlInput, setUrlInput] = useState('');
+            const [messages, setMessages] = useState([]);
+            const [question, setQuestion] = useState('');
+            const [isProcessing, setIsProcessing] = useState(false);
+            const [dragActive, setDragActive] = useState(false);
+            const [serverOnline, setServerOnline] = useState(false);
+            const [toast, setToast] = useState(null);
+            const messagesEndRef = useRef(null);
+            const fileInputRef = useRef(null);
+
+            const t = translations[language];
+
+            // Check server health on mount and periodically
+            useEffect(() => {
+                checkServerHealth();
+                const interval = setInterval(checkServerHealth, 10000);
+                return () => clearInterval(interval);
+            }, []);
+
+            useEffect(() => {
+                document.body.className = language === 'ar' ? 'rtl' : '';
+            }, [language]);
+
+            useEffect(() => {
+                messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+            }, [messages]);
+
+            useEffect(() => {
+                if (toast) {
+                    const timer = setTimeout(() => setToast(null), 5000);
+                    return () => clearTimeout(timer);
+                }
+            }, [toast]);
+
+            const checkServerHealth = async () => {
+                try {
+                    const response = await fetch(`${API_BASE_URL}/health`);
+                    setServerOnline(response.ok);
+                } catch (error) {
+                    setServerOnline(false);
+                }
+            };
+
+            const showToast = (message, type = 'info') => {
+                setToast({ message, type });
+            };
+
+            const handleDrag = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.type === "dragenter" || e.type === "dragover") {
+                    setDragActive(true);
+                } else if (e.type === "dragleave") {
+                    setDragActive(false);
+                }
+            };
+
+            const handleDrop = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setDragActive(false);
+
+                const droppedFiles = Array.from(e.dataTransfer.files).filter(
+                    file => file.type === 'application/pdf'
+                );
+                handleFiles(droppedFiles);
+            };
+
+            const handleFiles = async (newFiles) => {
+                if (!serverOnline) {
+                    showToast('Backend server is offline. Please start backend.py', 'error');
+                    return;
+                }
+
+                const validFiles = newFiles.filter(file => {
+                    if (file.size > 10 * 1024 * 1024) {
+                        showToast(`${file.name} is too large. Max size is 10MB.`, 'error');
+                        return false;
+                    }
+                    return true;
+                });
+
+                for (const file of validFiles) {
+                    const fileId = Date.now() + Math.random();
+                    const fileObj = {
+                        id: fileId,
+                        file: file,
+                        name: file.name,
+                        size: (file.size / 1024).toFixed(1) + ' KB',
+                        type: 'pdf',
+                        status: 'uploading'
+                    };
+
+                    setFiles(prev => [...prev, fileObj]);
+
+                    try {
+                        const formData = new FormData();
+                        formData.append('file', file);
+
+                        const response = await fetch(`${API_BASE_URL}/upload`, {
+                            method: 'POST',
+                            body: formData
+                        });
+
+                        const data = await response.json();
+
+                        if (data.success) {
+                            setFiles(prev => prev.map(f => 
+                                f.id === fileId 
+                                    ? { ...f, status: 'uploaded', doc_id: data.doc_id, chunks: data.chunks }
+                                    : f
+                            ));
+                            showToast(`${file.name} uploaded successfully! (${data.chunks} chunks)`, 'success');
+                        } else {
+                            throw new Error(data.error || 'Upload failed');
+                        }
+                    } catch (error) {
+                        setFiles(prev => prev.map(f => 
+                            f.id === fileId 
+                                ? { ...f, status: 'error', error: error.message }
+                                : f
+                        ));
+                        showToast(`Error uploading ${file.name}: ${error.message}`, 'error');
+                    }
+                }
+            };
+
+            const handleFileSelect = (e) => {
+                const selectedFiles = Array.from(e.target.files);
+                handleFiles(selectedFiles);
+            };
+
+            const handleAddUrl = async () => {
+                if (!urlInput.trim()) return;
+
+                if (!serverOnline) {
+                    showToast('Backend server is offline. Please start backend.py', 'error');
+                    return;
+                }
+
+                const urlId = Date.now();
+                const urlObj = {
+                    id: urlId,
+                    url: urlInput,
+                    type: 'url',
+                    status: 'uploading'
+                };
+
+                setUrls(prev => [...prev, urlObj]);
+                setUrlInput('');
+
+                try {
+                    const response = await fetch(`${API_BASE_URL}/add-url`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ url: urlInput })
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        setUrls(prev => prev.map(u => 
+                            u.id === urlId 
+                                ? { ...u, status: 'uploaded', doc_id: data.doc_id, chunks: data.chunks, source_type: data.source_type }
+                                : u
+                        ));
+                        showToast(`URL processed successfully! (${data.chunks} chunks from ${data.source_type})`, 'success');
+                    } else {
+                        throw new Error(data.error || 'URL processing failed');
+                    }
+                } catch (error) {
+                    setUrls(prev => prev.map(u => 
+                        u.id === urlId 
+                            ? { ...u, status: 'error', error: error.message }
+                            : u
+                    ));
+                    showToast(`Error processing URL: ${error.message}`, 'error');
+                }
+            };
+
+            const removeFile = (id) => {
+                setFiles(prev => prev.filter(f => f.id !== id));
+            };
+
+            const removeUrl = (id) => {
+                setUrls(prev => prev.filter(u => u.id !== id));
+            };
+
+            const handleAsk = async () => {
+                if (!question.trim()) return;
+
+                const uploadedFiles = files.filter(f => f.status === 'uploaded');
+                const uploadedUrls = urls.filter(u => u.status === 'uploaded');
+
+                if (uploadedFiles.length === 0 && uploadedUrls.length === 0) {
+                    showToast('Please wait for documents to finish uploading', 'error');
+                    return;
+                }
+
+                if (!serverOnline) {
+                    showToast('Backend server is offline. Please start backend.py', 'error');
+                    return;
+                }
+
+                const userMessage = {
+                    id: Date.now(),
+                    role: 'user',
+                    content: question
+                };
+
+                setMessages(prev => [...prev, userMessage]);
+                setQuestion('');
+                setIsProcessing(true);
+
+                try {
+                    const response = await fetch(`${API_BASE_URL}/ask`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ query: userMessage.content })
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        const aiResponse = {
+                            id: Date.now() + 1,
+                            role: 'assistant',
+                            content: data.answer,
+                            sources: data.sources,
+                            language: data.language,
+                            chunks_used: data.chunks_used
+                        };
+                        setMessages(prev => [...prev, aiResponse]);
+                    } else {
+                        throw new Error(data.error || 'Failed to get answer');
+                    }
+                } catch (error) {
+                    showToast(`Error: ${error.message}`, 'error');
+                    setMessages(prev => [...prev, {
+                        id: Date.now() + 1,
+                        role: 'assistant',
+                        content: `Error: ${error.message}. Please check if the backend server is running.`
+                    }]);
+                } finally {
+                    setIsProcessing(false);
+                }
+            };
+
+            return (
+                <div className="app-container">
+                    <div className="animated-bg"></div>
+                    <div className="grid-overlay"></div>
+
+                    <div className="language-toggle">
+                        <button
+                            className={`lang-btn ${language === 'en' ? 'active' : ''}`}
+                            onClick={() => setLanguage('en')}
+                        >
+                            EN
+                        </button>
+                        <button
+                            className={`lang-btn ${language === 'ar' ? 'active' : ''}`}
+                            onClick={() => setLanguage('ar')}
+                        >
+                            AR
+                        </button>
+                    </div>
+
+                    <header className="header">
+                        <div className="logo">{t.title}</div>
+                        <div className="tagline">{t.tagline}</div>
+                        <div className="server-status">
+                            <div className={`status-dot ${serverOnline ? '' : 'offline'}`}></div>
+                            <span>{serverOnline ? t.serverOnline : t.serverOffline}</span>
+                        </div>
+                    </header>
+
+                    <div className="main-content">
+                        <div className="card">
+                            <h2 className="card-title">
+                                <span className="icon">📁</span>
+                                {t.uploadTitle}
+                            </h2>
+
+                            <div
+                                className={`upload-zone ${dragActive ? 'active' : ''}`}
+                                onDragEnter={handleDrag}
+                                onDragLeave={handleDrag}
+                                onDragOver={handleDrag}
+                                onDrop={handleDrop}
+                                onClick={() => fileInputRef.current?.click()}
+                            >
+                                <div className="upload-text">{t.uploadText}</div>
+                                <div className="upload-hint">{t.uploadHint}</div>
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    multiple
+                                    accept=".pdf"
+                                    onChange={handleFileSelect}
+                                    style={{ display: 'none' }}
+                                />
+                            </div>
+
+                            <div className="url-input-group">
+                                <label>{t.urlLabel}</label>
+                                <div className="input-wrapper" style={{ display: 'flex', gap: '0.5rem' }}>
+                                    <input
+                                        type="url"
+                                        value={urlInput}
+                                        onChange={(e) => setUrlInput(e.target.value)}
+                                        onKeyPress={(e) => e.key === 'Enter' && handleAddUrl()}
+                                        placeholder={t.urlPlaceholder}
+                                    />
+                                    <button className="button button-secondary" onClick={handleAddUrl}>
+                                        {t.addUrl}
+                                    </button>
+                                </div>
+                            </div>
+
+                            {files.length > 0 && (
+                                <div className="file-list">
+                                    {files.map(file => (
+                                        <div key={file.id} className="file-item">
+                                            <div className="file-info">
+                                                <span className="icon">📄</span>
+                                                <div>
+                                                    <div className="file-name">{file.name}</div>
+                                                    <div className="file-size">
+                                                        {file.size}
+                                                        {file.chunks && ` • ${file.chunks} chunks`}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div className="file-actions">
+                                                <span className={`file-status ${file.status}`}>
+                                                    {file.status === 'uploading' && t.uploading}
+                                                    {file.status === 'uploaded' && t.uploaded}
+                                                    {file.status === 'error' && t.error}
+                                                </span>
+                                                <button
+                                                    className="icon-button"
+                                                    onClick={() => removeFile(file.id)}
+                                                >
+                                                    ✕
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            {urls.length > 0 && (
+                                <div className="file-list">
+                                    {urls.map(urlItem => (
+                                        <div key={urlItem.id} className="file-item">
+                                            <div className="file-info">
+                                                <span className="icon">🔗</span>
+                                                <div>
+                                                    <div className="file-name" style={{ fontSize: '0.85rem' }}>
+                                                        {urlItem.url.length > 50 
+                                                            ? urlItem.url.substring(0, 50) + '...' 
+                                                            : urlItem.url}
+                                                    </div>
+                                                    {urlItem.chunks && (
+                                                        <div className="file-size">
+                                                            {urlItem.source_type} • {urlItem.chunks} chunks
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                            <div className="file-actions">
+                                                <span className={`file-status ${urlItem.status}`}>
+                                                    {urlItem.status === 'uploading' && t.uploading}
+                                                    {urlItem.status === 'uploaded' && t.uploaded}
+                                                    {urlItem.status === 'error' && t.error}
+                                                </span>
+                                                <button
+                                                    className="icon-button"
+                                                    onClick={() => removeUrl(urlItem.id)}
+                                                >
+                                                    ✕
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            {(files.some(f => f.status === 'uploaded') || urls.some(u => u.status === 'uploaded')) && (
+                                <div className="status-indicator">
+                                    <span className="status-dot"></span>
+                                    {t.ready}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="card">
+                            <h2 className="card-title">
+                                <span className="icon">💬</span>
+                                {t.chatTitle}
+                            </h2>
+
+                            <div className="chat-container">
+                                <div className="messages">
+                                    {messages.length === 0 ? (
+                                        <div className="empty-state">
+                                            <div className="empty-icon">💭</div>
+                                            <div>{t.noDocuments}</div>
+                                            <div style={{ fontSize: '0.85rem', marginTop: '0.5rem' }}>
+                                                {t.uploadFirst}
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        messages.map(msg => (
+                                            <div key={msg.id} className={`message ${msg.role}`}>
+                                                <div className="message-label">
+                                                    {msg.role === 'user' ? t.you : t.assistant}
+                                                </div>
+                                                <div className="message-content">
+                                                    {msg.content}
+                                                    {msg.sources && msg.sources.length > 0 && (
+                                                        <div style={{ marginTop: '0.75rem' }}>
+                                                            {msg.sources.map((source, idx) => (
+                                                                <span key={idx} className="source-badge">
+                                                                    📄 {source}
+                                                                </span>
+                                                            ))}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ))
+                                    )}
+                                    {isProcessing && (
+                                        <div className="message assistant">
+                                            <div className="message-label">{t.assistant}</div>
+                                            <div className="message-content">
+                                                <span className="loading"></span>
+                                                <span style={{ marginLeft: '0.75rem' }}>{t.processing}</span>
+                                            </div>
+                                        </div>
+                                    )}
+                                    <div ref={messagesEndRef} />
+                                </div>
+
+                                <div className="input-area">
+                                    <input
+                                        type="text"
+                                        value={question}
+                                        onChange={(e) => setQuestion(e.target.value)}
+                                        onKeyPress={(e) => e.key === 'Enter' && handleAsk()}
+                                        placeholder={t.askPlaceholder}
+                                        disabled={!serverOnline || (files.every(f => f.status !== 'uploaded') && urls.every(u => u.status !== 'uploaded'))}
+                                    />
+                                    <button
+                                        className="button button-primary"
+                                        onClick={handleAsk}
+                                        disabled={!question.trim() || isProcessing || !serverOnline || (files.every(f => f.status !== 'uploaded') && urls.every(u => u.status !== 'uploaded'))}
+                                    >
+                                        {t.send}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="features-grid" style={{ maxWidth: '1400px', margin: '3rem auto 2rem' }}>
+                        {Object.entries(t.features).map(([key, feature]) => (
+                            <div key={key} className="feature-card">
+                                <div className="feature-icon">
+                                    {key === 'multi' && '📚'}
+                                    {key === 'bilingual' && '🌍'}
+                                    {key === 'web' && '🔗'}
+                                    {key === 'smart' && '🧠'}
+                                </div>
+                                <div className="feature-title">{feature.title}</div>
+                                <div className="feature-desc">{feature.desc}</div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {toast && (
+                        <div className={`toast ${toast.type}`}>
+                            {toast.message}
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
